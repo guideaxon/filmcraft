@@ -12,9 +12,11 @@
 
 pub mod bridge;
 pub mod long_job;
+pub mod path_policy;
 pub mod server;
 
 pub use bridge::BridgeClient;
+pub use path_policy::PathPolicy;
 pub use server::FilmcraftMcp;
 
 #[derive(Debug, thiserror::Error)]

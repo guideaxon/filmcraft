@@ -70,7 +70,7 @@ struct Scratch(PathBuf);
 
 impl Scratch {
     fn new(name: &str) -> Self {
-        let d = filmcraft_testkit::workspace_root().join("target").join("workflow-tests").join(format!("{name}-{}", std::process::id()));
+        let d = filmcraft_testkit::fixtures::workspace_root().join("target").join("workflow-tests").join(format!("{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         Scratch(d)
@@ -98,10 +98,18 @@ struct Mcp {
 
 impl Mcp {
     /// Start the headless server (an empty project) and initialise the session. `data_dir` keeps
-    /// user presets away from the real data directory.
+    /// user presets away from the real data directory. Read access is confined to the generated
+    /// fixtures tree; write access to the workspace `target/` (where `Scratch` lives), matching
+    /// AGENTS.md rule 18's mandatory `--automation-read-root` / `--automation-write-root`.
     fn start(data_dir: &str) -> Self {
+        let read_root = filmcraft_testkit::fixtures::fixtures_root();
+        let write_root = filmcraft_testkit::fixtures::workspace_root().join("target");
         let mut child = crate::filmcraft_command()
             .args(["--data-dir", data_dir, "mcp"])
+            .arg("--automation-read-root")
+            .arg(&read_root)
+            .arg("--automation-write-root")
+            .arg(&write_root)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())

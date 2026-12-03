@@ -12,6 +12,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
+use crate::path_policy::PathPolicy;
 use crate::{AutomationError, BridgeClient, png_rgba};
 
 pub enum Backend {
@@ -38,6 +39,9 @@ pub struct FilmcraftMcp {
     /// Bridge `render_frame` moves the app's one playhead and screenshots the one Program monitor, so
     /// calls (which MCP clients may send in parallel) take turns instead of seeing each other's frame.
     render_lock: Arc<tokio::sync::Mutex<()>>,
+    /// Confines file access to explicitly granted roots (AGENTS.md rule 18). `None` only for
+    /// embedders that enforce their own confinement; `filmcraft-cli mcp` always sets one.
+    path_policy: Option<PathPolicy>,
     tool_router: ToolRouter<Self>,
 }
 
@@ -200,10 +204,29 @@ fn wrap(r: Result<Value, AutomationError>) -> Result<CallToolResult, McpError> {
 
 impl FilmcraftMcp {
     pub fn headless(session: Session) -> Self {
-        Self { backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))), render_lock: Arc::default(), tool_router: Self::tool_router() }
+        Self {
+            backend: Arc::new(Backend::Headless(Arc::new(Mutex::new(session)))),
+            render_lock: Arc::default(),
+            path_policy: None,
+            tool_router: Self::tool_router(),
+        }
     }
     pub fn bridge(addr: &str) -> Result<Self, AutomationError> {
-        Ok(Self { backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))), render_lock: Arc::default(), tool_router: Self::tool_router() })
+        Ok(Self {
+            backend: Arc::new(Backend::Bridge(Arc::new(BridgeClient::new(addr)?))),
+            render_lock: Arc::default(),
+            path_policy: None,
+            tool_router: Self::tool_router(),
+        })
+    }
+
+    /// Confines every path a tool call names to `policy`'s roots (AGENTS.md rule 18). Every
+    /// `filmcraft-cli mcp` server sets one; only in-process embedders that already confine access
+    /// some other way may skip it.
+    #[must_use]
+    pub fn with_path_policy(mut self, policy: PathPolicy) -> Self {
+        self.path_policy = Some(policy);
+        self
     }
 
     pub async fn serve_stdio(self) -> Result<(), AutomationError> {
@@ -233,6 +256,9 @@ impl FilmcraftMcp {
 
     /// Run an engine command on whichever backend.
     pub async fn run(&self, id: &str, params: Value) -> Result<Value, AutomationError> {
+        if let Some(policy) = &self.path_policy {
+            policy.check(id, &params)?;
+        }
         match &*self.backend {
             Backend::Headless(s) => {
                 let s = s.clone();
@@ -277,6 +303,11 @@ impl FilmcraftMcp {
     }
 
     async fn ui(&self, method: &str, params: Value) -> Result<CallToolResult, McpError> {
+        if let Some(policy) = &self.path_policy
+            && let Err(e) = policy.check_control(method, &params)
+        {
+            return wrap(Err(e));
+        }
         match self.bridge_client() {
             Some(b) => wrap(b.call(method, params).await),
             None => Ok(fail(

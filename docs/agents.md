@@ -14,9 +14,12 @@ FilmCraft from an agent. Part 2 covers developing FilmCraft as an agent.
 | Headless | `filmcraft-cli mcp --demo` or `--project p.fcproj` (neither = empty project) | an in-process engine session, no window |
 | Bridge | `filmcraft-cli mcp --bridge 127.0.0.1:9886` | the running desktop app started with `filmcraft --control 9886` |
 
-Headless mode also takes `--data-dir DIR` (user presets). Any other option is rejected (exit 2):
-there are no folder-confinement flags such as `--automation-read-root`, so the server can read
-and write wherever the user can.
+Both modes require at least one `--automation-read-root DIR` and one `--automation-write-root DIR`
+(each may repeat); the server refuses to start without them (AGENTS.md rule 18) and refuses any
+file path outside them. Paths must be absolute and contain no `..`. Files under a write root may
+also be read. This covers `command_run`, `command_batch`, `media_import` and `ui_control`
+(including `engine.execute`). Headless mode also takes `--data-dir DIR` (user presets). Any other
+option is rejected (exit 2).
 
 **Claude Code.** The repository's `.mcp.json` registers both servers (`filmcraft` = bridge,
 `filmcraft-headless` = demo). Both point at `target/release/filmcraft-cli`, so build it first:

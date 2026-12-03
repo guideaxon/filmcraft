@@ -3375,7 +3375,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 2.0.21",
- "zip 7.2.0",
+ "zip 9.1.0",
 ]
 
 [[package]]

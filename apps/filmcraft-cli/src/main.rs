@@ -573,16 +573,32 @@ async fn cli_render(a: &Args) {
 }
 
 async fn cli_mcp(a: &Args) {
-    if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir"]) {
+    if let Some(opt) = a.unknown_opt(&["--bridge", "--project", "--demo", "--data-dir", "--automation-read-root", "--automation-write-root"]) {
         usage(format!("unknown mcp option `{opt}`"));
     }
+    // AGENTS.md rule 18: an agent entry point must refuse to start without explicit read/write
+    // roots, and refuse file access outside them.
+    let read_roots = a.opt_all("--automation-read-root");
+    let write_roots = a.opt_all("--automation-write-root");
+    if read_roots.is_empty() || write_roots.is_empty() {
+        usage(
+            "mcp: need at least one --automation-read-root and one --automation-write-root \
+             (each may repeat), confining the files this server may read and write",
+        );
+    }
+    let policy = filmcraft_automation::PathPolicy::new(
+        read_roots.into_iter().map(std::path::PathBuf::from).collect(),
+        write_roots.into_iter().map(std::path::PathBuf::from).collect(),
+    )
+    .unwrap_or_else(|e| usage(e));
     let server = match a.opt("--bridge") {
         Some(addr) => filmcraft_automation::FilmcraftMcp::bridge(addr).unwrap_or_else(|e| usage(e)),
         None => match Backend::open(a) {
             Backend::Local(s) => filmcraft_automation::FilmcraftMcp::headless(*s),
             Backend::Bridge(_) => usage("mcp: use --bridge ADDR to drive a running app"),
         },
-    };
+    }
+    .with_path_policy(policy);
     if let Err(e) = server.serve_stdio().await {
         fail(format!("mcp: {e}"));
     }

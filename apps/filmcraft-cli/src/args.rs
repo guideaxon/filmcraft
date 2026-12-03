@@ -23,6 +23,8 @@ const VALUED: &[&str] = &[
     "--data-dir",
     "--settings",
     "--gpu-rendering",
+    "--automation-read-root",
+    "--automation-write-root",
 ];
 
 #[derive(Debug, Default)]
@@ -58,6 +60,12 @@ impl Args {
 
     pub fn opt(&self, k: &str) -> Option<&str> {
         self.opts.iter().rev().find(|(n, _)| n == k).and_then(|(_, v)| v.as_deref())
+    }
+
+    /// Every value given for `k` (in order), for options that may repeat (e.g.
+    /// `--automation-read-root` once per allowed directory).
+    pub fn opt_all(&self, k: &str) -> Vec<&str> {
+        self.opts.iter().filter(|(n, _)| n == k).filter_map(|(_, v)| v.as_deref()).collect()
     }
 
     pub fn flag(&self, k: &str) -> bool {
@@ -125,6 +133,14 @@ mod tests {
 
     fn args(s: &str) -> Args {
         Args::parse(s.split_whitespace().map(str::to_string))
+    }
+
+    #[test]
+    fn opt_all_collects_every_repeated_value_in_order() {
+        let a = args("mcp --automation-read-root a --automation-read-root b --automation-write-root w");
+        assert_eq!(a.opt_all("--automation-read-root"), ["a", "b"]);
+        assert_eq!(a.opt_all("--automation-write-root"), ["w"]);
+        assert!(args("mcp").opt_all("--automation-read-root").is_empty());
     }
 
     #[test]
