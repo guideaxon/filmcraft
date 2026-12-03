@@ -124,7 +124,27 @@ would need review under AGENTS.md rule 26. I reverted it. Removing the last `zip
 `cargo test -p filmcraft-automation --lib` (44 passed) and `cargo test -p filmcraft-cli`
 (22 unit + 23 integration passed) pass.
 
-## 4. [PROCESS — DONE] GitHub Actions disabled; CI runs locally
+## 4. [SECURITY FIX FOLLOW-UP — FIXED] `.mcp.json` and doc examples didn't pass the new mandatory roots
+
+**Severity:** Low (breaks the documented quick-start, not an access-control gap — it fails *closed*)
+**Status:** Fixed. Found while reviewing item 1's fix.
+
+Item 1 made `filmcraft-cli mcp` refuse to start without `--automation-read-root` /
+`--automation-write-root`. The repo's own [`.mcp.json`](/d:/GAXON/filmcraft/.mcp.json) (which
+`docs/agents.md` tells Claude Code to use) and the two example command lines in
+[docs/agents.md](/d:/GAXON/filmcraft/docs/agents.md) still invoked `mcp` without those flags, so
+following the documented setup now fails immediately with the usage error (exit 2) added in item
+1, instead of starting the server.
+
+Verified before fixing: `filmcraft-cli mcp --demo` (no roots) exits 2 with the usage error;
+`filmcraft-cli mcp --demo --automation-read-root . --automation-write-root .` starts normally
+(reaches the MCP init handshake instead).
+
+**Fix:** added `--automation-read-root .` / `--automation-write-root .` (the repository root,
+since both tools are invoked with it as the working directory) to both entries in `.mcp.json`,
+and updated the two example snippets in `docs/agents.md` to include the flags.
+
+## 5. [PROCESS — DONE] GitHub Actions disabled; CI runs locally
 
 This is a free GitHub account, so Actions is switched off for the repository and CI is run on this
 machine. Before pushing, run for the crates you changed: `cargo fmt --check`,

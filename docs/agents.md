@@ -34,11 +34,12 @@ claude                                           # approve the project MCP serve
 To register the server by hand, or for another MCP client, use the absolute binary path:
 
 ```sh
-claude mcp add filmcraft-headless -- /abs/path/filmcraft/target/release/filmcraft-cli mcp --demo
+claude mcp add filmcraft-headless -- /abs/path/filmcraft/target/release/filmcraft-cli mcp --demo \
+  --automation-read-root /abs/path/media --automation-write-root /abs/path/exports
 ```
 
 ```json
-{ "mcpServers": { "filmcraft": { "command": "/abs/path/filmcraft-cli", "args": ["mcp", "--bridge", "127.0.0.1:9886"] } } }
+{ "mcpServers": { "filmcraft": { "command": "/abs/path/filmcraft-cli", "args": ["mcp", "--bridge", "127.0.0.1:9886", "--automation-read-root", "/abs/path/media", "--automation-write-root", "/abs/path/exports"] } } }
 ```
 
 ### Effect parameter replies
