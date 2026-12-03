@@ -70,6 +70,9 @@ be bypassed or failed open in these ways; all are fixed and covered by tests:
 - The generic `path`/`paths`/`destination`/`folder` check only ran for commands not in the table,
   so a listed command with an unlisted path key was unchecked. It now runs for every such key not
   already covered.
+- The fallback for commands the tables don't list accepted a path in either root, so an unlisted
+  command could write into a read-only root. It now requires a write root (refusing is the safe
+  failure; add the command to the tables to let it read from a read root).
 - `docs/agents.md` still said there were no confinement flags; it now documents them.
 - The CLI integration test used `filmcraft_testkit::fixtures_root`, which does not exist; it now
   uses `filmcraft_testkit::fixtures::fixtures_root`.
@@ -82,37 +85,49 @@ be bypassed or failed open in these ways; all are fixed and covered by tests:
 ## 2. [SECURITY — PARTLY FIXED] Vulnerable `zip` dependency in the supply chain
 
 **Severity:** Medium
-**Status:** Partly fixed. `crates/tts` now depends on `zip` 9 directly (the one call site in
-`crates/tts/src/kokoro/weights.rs` was adapted to the new `name()` signature). `zip` 7.2.0 is still
-in `Cargo.lock` as a transitive dependency of `candle-core`, so the vulnerable version is not yet
-gone; that needs a `candle-core` upgrade or a patch. There is still no `cargo-audit`/`cargo-deny`
-step in CI. Per AGENTS.md rule 17 that goes in its own PR.
+**Status:** Partly fixed; the rest is blocked upstream.
 
 `zip` 7.2.0 carries several RustSec advisories, most notably RUSTSEC-2026-0369 (critical):
 `ZipArchive::extract()` can follow a symlink out of the destination directory. This repo never
 calls `.extract()` (it reads entries in memory) and its inputs are SHA-256-verified downloads, so
 it was not exploitable.
 
-## 3. [NON-SECURITY BUG — found, not fixed] Pre-existing clippy failures in `crates/engine/src/raw_settings.rs`
+**Fixed:** `crates/tts` depends on `zip` 9 directly (`Cargo.lock` now resolves it to 9.x), and the
+one call site in `crates/tts/src/kokoro/weights.rs` was adapted to the new `name()` signature
+(it returns a `Result`). The `kokoro` feature builds and its voice-pack tests pass.
+
+**Not fixed:** `zip` 7.2.0 is still in `Cargo.lock` as a dependency of `candle-core`. I tried
+bumping `candle-core`/`candle-nn` to 0.11, and 0.11.1 *still* depends on `zip` 7.2.0, so it does
+not help. It also added about 30 new crates (`tokenizers`, `derive_builder`, ...) whose licences
+would need review under AGENTS.md rule 26. I reverted it. Removing the last `zip` 7 needs a
+`candle-core` release that moves to `zip` 9, or a `[patch]`, which is a separate decision.
+
+**Not done:** a `cargo-audit`/`cargo-deny` step. CI runs locally for now (see item 4), so run
+`cargo audit` by hand until there is one.
+
+## 3. [NON-SECURITY BUG — FIXED] Pre-existing clippy failures in `crates/engine/src/raw_settings.rs`
 
 **Severity:** N/A (code quality, not a security issue)
-**Status:** Left open — pre-existing on `main`, unrelated to this review's scope, and out of scope
-for this change per this repo's convention of not fixing unrelated pre-existing issues alongside a
-different fix.
+**Status:** Fixed in this fork. They failed identically on `main` and blocked
+`cargo clippy -- -D warnings` for every crate depending on `filmcraft-engine`, including
+`filmcraft-automation` and `filmcraft-cli`.
 
-While validating the fix for issue 1 with `cargo clippy -p filmcraft-automation -p filmcraft-cli
---all-targets -- -D warnings`, the build failed inside the shared dependency `filmcraft-engine`
-(not a crate touched by this change):
+- `clippy::collapsible_match` (the `Some("custom")` arm): clippy's suggested guard would have sent
+  `whiteBalance: "custom"` into the `Some(o)` error arm when the guard is false, changing
+  behaviour. It is now a guarded arm that returns the "needs `temperature`" error, followed by
+  `Some("custom") => {}`.
+- `clippy::nonminimal_bool` (the `is_set` closure): rewritten as
+  `!(v.is_null() || *k == "reset" && *v == Value::Bool(false))`, which is logically equivalent.
 
-- `clippy::collapsible_match` at `crates/engine/src/raw_settings.rs:138` ("this `if` can be
-  collapsed into the outer `match`").
-- `clippy::nonminimal_bool` at `crates/engine/src/raw_settings.rs:184` ("this boolean expression
-  can be simplified").
+**Verification:** `cargo clippy -p filmcraft-engine -p filmcraft-automation -p filmcraft-cli
+--all-targets -- -D warnings` is clean. `cargo test -p filmcraft-engine raw_settings` (15 passed),
+`cargo test -p filmcraft-automation --lib` (44 passed) and `cargo test -p filmcraft-cli`
+(22 unit + 23 integration passed) pass.
 
-This was confirmed to already fail identically on `main` before any change in this session (via
-`git stash` + `cargo clippy -p filmcraft-engine --lib -- -D warnings`), so it is not a regression
-introduced here. It blocks a full clippy run for every crate that depends on `filmcraft-engine`
-(including `filmcraft-automation` and `filmcraft-cli`), so clippy could not be reported as passing
-for the crates changed above — only `cargo build`, `cargo test`, and `cargo fmt --check` were run
-to completion. This is purely a lint/code-quality nit (not a vulnerability) and should be fixed in
-its own, separate PR.
+## 4. [PROCESS — DONE] GitHub Actions disabled; CI runs locally
+
+This is a free GitHub account, so Actions is switched off for the repository and CI is run on this
+machine. Before pushing, run for the crates you changed: `cargo fmt --check`,
+`cargo clippy -p <crate> --all-targets -- -D warnings` and `cargo test -p <crate>`. `cargo xtask
+ci` runs everything. The workflow files under `.github/workflows/` are untouched, so Actions can
+be turned back on in the repository settings.

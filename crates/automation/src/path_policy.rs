@@ -126,11 +126,13 @@ impl PathPolicy {
             }
         }
         // Any other parameter that looks like a path (an unlisted command, or an unlisted key of a
-        // listed one) is still confined, to the union of both root sets since we don't know whether
-        // it is read or written. `Access::Read` already checks against that union.
+        // listed one) is still confined. We can't tell whether it is read or written, so it must
+        // be inside a write root (the stricter side, and a write root is also readable): an
+        // unlisted command can never write into a read-only root. Add the command to the tables
+        // above to let it read from a read root.
         for key in FALLBACK_PATH_KEYS {
             if !covered.contains(key) {
-                self.check_param(id, params, key, Access::Read)?;
+                self.check_param(id, params, key, Access::Write)?;
             }
         }
         Ok(())

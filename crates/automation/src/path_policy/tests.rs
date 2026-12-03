@@ -76,11 +76,14 @@ fn save_as_is_allowed_inside_the_write_root_and_rejected_outside_and_in_the_read
 }
 
 #[test]
-fn an_unrecognized_command_still_confines_a_path_looking_parameter() {
+fn an_unrecognized_command_may_only_use_paths_under_the_write_root() {
     let f = fixture();
-    let inside = f.read_root.join("clip.mp4");
-    f.policy.check("some.futureCommand", &json!({"path": inside.to_string_lossy()})).unwrap();
+    let in_write = f.write_root.join("out.bin");
+    f.policy.check("some.futureCommand", &json!({"path": in_write.to_string_lossy()})).unwrap();
 
+    // can't tell read from write, so the read-only root and anywhere else are refused
+    let in_read = f.read_root.join("clip.mp4");
+    assert!(f.policy.check("some.futureCommand", &json!({"path": in_read.to_string_lossy()})).is_err());
     let outside = f.outside.join("secret.txt");
     assert!(f.policy.check("some.futureCommand", &json!({"path": outside.to_string_lossy()})).is_err());
 }
