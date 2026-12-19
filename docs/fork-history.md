@@ -156,10 +156,11 @@ machine. Before pushing, run for the crates you changed: `cargo fmt --check`,
 ci` runs everything. The workflow files under `.github/workflows/` are untouched, so Actions can
 be turned back on in the repository settings.
 
-## 6. [SECURITY REVIEW — IN PROGRESS] Merge of `upstream/main` (2026-12-19)
+## 6. [SECURITY REVIEW — DONE, follow-ups in item 7] Merge of `upstream/main` (2026-12-19)
 
 Merged `upstream/main` (3,791 commits, 986 files) on branch `merge-upstream-2026-12-19`. Only
-`upstream/main` was merged (see the policy at the top). Not yet committed.
+`upstream/main` was merged (see the policy at the top), committed as `3c44a99cf` and pushed to
+`origin/main`. The "still open" items below were followed up in item 7.
 
 **Conflicts, and how they were resolved**
 - `Cargo.lock`, `crates/tts/Cargo.toml`: took upstream (`zip` 9.9.0, `candle` 0.11.1). This removes
@@ -246,3 +247,9 @@ against the unmodified tree). Not verified: the YAML was edited as text and not 
 here, no `actionlint`), and nothing has run, since Actions is off. The pin is not self-updating:
 after reviewing new commits in craft-common-actions, bump the SHA by hand. The workflow change is its
 own commit (rule 17).
+
+**d. Publication.** Pushed to `origin/main` (guideaxon/filmcraft) on 2026-12-19: the merge
+(`3c44a99cf`), then the advisory bumps, workflow pins and docs (`6f7934227`), then the record of the
+private craft-libs advisory GHSA-x4qv-gpqc-96q2 (item 7a; commit `af27249b1`, pushed with this note).
+The advisory is private to the reporter and the craft-libs maintainers. When craft-libs ships a
+fix, bump the `rev` here as its own change and close item 7a.
