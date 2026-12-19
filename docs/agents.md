@@ -76,6 +76,12 @@ now; it is deprecated.
 
 `mcp` is confined to the `--automation-read-root` / `--automation-write-root` folders you pass (see above).
 
+**Where the confinement applies.** The roots are enforced inside `filmcraft-cli mcp`, the front end
+an agent talks to. The open app's agent link and `--control` do not enforce them: a process running
+as the same user can read the app's owner-only token file and drive the app directly, outside the
+roots. Do not give an agent a shell tool next to a FilmCraft window it may control if the roots are
+meant to be a hard limit.
+
 ### Agents in the open window
 
 - Who lets agents in: FilmCraft's own Settings › AI Integrations › *Let AI agents use this window*

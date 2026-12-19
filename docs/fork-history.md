@@ -210,3 +210,39 @@ Merged `upstream/main` (3,791 commits, 986 files) on branch `merge-upstream-2026
   in `crates/format/src/lib.rs:166` (and one in `filmcraft-edit`), which this merge did not write.
   Linting our two crates without `-D` shows no warnings. Not run: `cargo xtask wasm`,
   `cargo xtask ci`, `cargo audit` on our own, and tests for the other crates.
+
+## 7. Follow-ups from item 6 (2026-12-19)
+
+**a. Client-side enforcement — [OPEN, documented; fix belongs in craft-libs].** Not fixable in this
+repository. `ControlRequest` (craft-libs rev 52b9746, `crates/control/src/request.rs`) carries no
+origin and no roots, and the roots are `filmcraft-cli` arguments that never reach the app, so
+the app cannot tell a confined `mcp` session from a raw `--control` client. A check in `ui-egui`
+would either do nothing or break `--control`. What was done: `docs/agents.md` now states that the
+roots are enforced in `filmcraft-cli mcp` only. What the fix needs (storytold/craft-libs, then a
+`rev` bump here as its own PR, rule 10): the CLI sends its roots in the agent-link handshake, and the
+agent link refuses requests outside them before they reach the app, for that connection only, with
+`--control` unchanged. No issue has been opened there.
+
+**b. Advisories — [FIXED, partly].**
+- `rmcp` 3.6.0 → 3.16.0 (RUSTSEC-2026-0457, -0462), `serde_json` 1.0.154 → 1.0.157 (-0649, -0650,
+  -0659), `url` 2.5.8 → 2.5.9 (-0592), `rustls-webpki` 0.103.15 → 0.103.17 and `webpki-root-certs`
+  1.0.9 → 1.0.12. The `rmcp` requirement in `crates/automation/Cargo.toml` is now `3.9`. It built
+  with no code changes; automation (57) and CLI (24 + 30) tests pass.
+- Still open (`cargo audit`: 8 vulnerabilities, none new): `rustls-webpki` 0.102.8 (5 advisories) and
+  `rsa` 0.9.10 come from `rustls-rustcrypto 0.0.2-alpha`, the TLS provider of the `tts` `download`
+  feature, whose only newer release is a pre-release (`0.1.0-pre.0`); I did not switch it. The
+  downloader verifies certificates through the platform verifier, but I did not trace whether the
+  old `webpki` is on that path. `curve25519-dalek` 4.1.3 comes from `ed25519-dalek` 2.2 (also in
+  craft-libs' `craft-update`), and `crypto-bigint` 0.5.5 from the `p256`/`p384` stack. Only
+  fixable by upstream releases or a craft-libs bump.
+
+**c. Workflows — [FIXED, partly].** 24 `craft-common-actions/...@main` references in
+`.github/workflows/` are pinned to commit `9a8686ae` (that repo's `main` on 2026-12-19), including
+`publish-flatpak-oci` (`packages: write`). **Left on `@main`:** the nightly producer and signer
+callers, the stable `release.yml` caller and `nightly-signing-policy.json`, because upstream's
+`packaging/nightly-release-tests.py` requires them to be (the signing trust chain is a contract with
+the org's signer). That test file fails the same 11 tests before and after this change (checked
+against the unmodified tree). Not verified: the YAML was edited as text and not parsed (no PyYAML
+here, no `actionlint`), and nothing has run, since Actions is off. The pin is not self-updating:
+after reviewing new commits in craft-common-actions, bump the SHA by hand. The workflow change is its
+own commit (rule 17).
