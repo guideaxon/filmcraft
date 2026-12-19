@@ -221,7 +221,7 @@ would either do nothing or break `--control`. What was done: `docs/agents.md` no
 roots are enforced in `filmcraft-cli mcp` only. What the fix needs (storytold/craft-libs, then a
 `rev` bump here as its own PR, rule 10): the CLI sends its roots in the agent-link handshake, and the
 agent link refuses requests outside them before they reach the app, for that connection only, with
-`--control` unchanged. No issue has been opened there.
+`--control` unchanged. Reported privately (rule 20) on 2026-12-19 as GHSA-x4qv-gpqc-96q2 on storytold/craft-libs; state: triage. No public issue.
 
 **b. Advisories — [FIXED, partly].**
 - `rmcp` 3.6.0 → 3.16.0 (RUSTSEC-2026-0457, -0462), `serde_json` 1.0.154 → 1.0.157 (-0649, -0650,
