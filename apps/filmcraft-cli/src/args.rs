@@ -25,6 +25,7 @@ const VALUED: &[&str] = &[
     "--gpu-rendering",
     "--automation-read-root",
     "--automation-write-root",
+    "--when-closed",
 ];
 
 #[derive(Debug, Default)]

@@ -1,5 +1,9 @@
 # Fork history: security review findings
 
+> **Upstream policy:** we only pull changes from `upstream/main`, not other users' upstream
+> branches, forks or tags. The `upstream` remote fetches `main` only, with no tags. Every pulled
+> change gets a security review first.
+
 This file tracks issues found while reviewing this fork for security, and which ones were fixed.
 Each entry is labeled as a **security issue** or a **non-security bug**, since they were fixed (or
 left open) under different standards: AGENTS.md rule 18 requires agent entry points to refuse file
@@ -151,3 +155,58 @@ machine. Before pushing, run for the crates you changed: `cargo fmt --check`,
 `cargo clippy -p <crate> --all-targets -- -D warnings` and `cargo test -p <crate>`. `cargo xtask
 ci` runs everything. The workflow files under `.github/workflows/` are untouched, so Actions can
 be turned back on in the repository settings.
+
+## 6. [SECURITY REVIEW — IN PROGRESS] Merge of `upstream/main` (2026-12-19)
+
+Merged `upstream/main` (3,791 commits, 986 files) on branch `merge-upstream-2026-12-19`. Only
+`upstream/main` was merged (see the policy at the top). Not yet committed.
+
+**Conflicts, and how they were resolved**
+- `Cargo.lock`, `crates/tts/Cargo.toml`: took upstream (`zip` 9.9.0, `candle` 0.11.1). This removes
+  the 8 `zip` 7.2.0 advisories listed in item 2. Cargo.lock now has a single `zip`.
+- `mcp` arguments, `server.rs`, `docs/agents.md`: upstream added a live-window mode (plain `mcp`
+  finds the open app through a token and connection file) and still has **no** path confinement
+  (its docs say so). Our rule 18 fix was kept and applied to the new code:
+  - roots are required in every mode (live, headless, bridge);
+  - the policy check now sits in `run_on`, which `command_run`, `command_batch` and long exports all
+    go through. Upstream's batch and export code calls `run_on` directly, so a check only in
+    `run` would have missed them;
+  - `agent_folders` reports `confined: true` and the roots when a policy is set (upstream
+    hardcodes `false`).
+- Upstream's `mcp_window_options` test started `mcp` without roots, so five of its calls passed
+  only because of the missing-roots usage error. They now pass roots and test what they say.
+
+**Review findings**
+- **[FIXED] `PathPolicy` did not check `dir`.** `clip.extractAudio`, `audio.voiceover.stop`,
+  `tts.create` and `tts.edit` write to `dir`, or when it is omitted to a folder next to the project
+  or source media, outside the write roots. `dir` is now a checked key, and these four commands
+  must be given one. Tests added. Other path-like keys were only grepped for, not exhaustively
+  audited; `edit.pasteMedia` also writes pasted clipboard images to a default folder and is not
+  covered.
+- **[OPEN] Confinement is client-side.** The roots are enforced only in `filmcraft-cli mcp`. A
+  process of the same user can read the app's owner-only token file and drive the app directly, so
+  an agent with a shell tool bypasses rule 18. Fixing it needs enforcement in the app's agent
+  server (storytold/craft-libs); until then rule 18 covers the MCP front end only.
+- **Live link authentication: sound.** 32-byte random token, mutual HMAC-SHA256 handshake with
+  fresh nonces, owner-only token file, loopback only. Code is in craft-libs rev 52b9746.
+- **`crates/platform` `unsafe`: no vulnerability found.** `allow(unsafe_code)` stays inside
+  `crates/platform`. To follow up: `qsv/session.rs` and `nvenc/gpu.rs` each look one `SAFETY`
+  comment short, ADR 0001 may not list `qsv`, and the Vulkan–CUDA interop and the new
+  `unsafe impl Send/Sync` on the QSV types were only skimmed.
+- **Dependencies.** All git dependencies are `storytold`, with one `craft-libs` rev. About 150 new
+  crates.io crates. `cargo audit` on the new lock shows 16 advisories, none new. Still open:
+  `rmcp` 3.6.0 (RUSTSEC-2026-0457, -0462), `serde_json` 1.0.154 and `url` 2.5.8 (both reachable with
+  untrusted input), `rustls-webpki`, `curve25519-dalek` 4.1.3, `crypto-bigint`, `rsa`. Licences of
+  `notify` 9 (CC0 or Artistic-2.0) and `webpki-roots` (MPL-2.0 or CDLA) need checking against
+  standards/licences.md (rule 26); `fmv-macos-events` is an unfamiliar crate.
+- **Workflows (not changed here; Actions is off).** Upstream's workflows call
+  `craft-common-actions/.github/workflows/*@main`, unpinned, including a new release job that pushes
+  to ghcr.io with `packages: write`. Review before turning Actions back on (rule 17: its own PR).
+
+**Checks that ran**
+- `cargo test -p filmcraft-automation --lib` 57 passed; `cargo test -p filmcraft-cli` 24 unit + 30
+  integration passed; `cargo fmt --check` and `cargo xtask layers` clean.
+- `cargo clippy -D warnings` did **not** pass: it stops on upstream's `clippy::collapsible_match`
+  in `crates/format/src/lib.rs:166` (and one in `filmcraft-edit`), which this merge did not write.
+  Linting our two crates without `-D` shows no warnings. Not run: `cargo xtask wasm`,
+  `cargo xtask ci`, `cargo audit` on our own, and tests for the other crates.

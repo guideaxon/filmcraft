@@ -90,7 +90,12 @@ const WRITE_PATHS: &[(&str, &str)] = &[
 
 /// Param keys (anywhere a command id isn't recognized above) whose string value names a path, so
 /// an unlisted or future command still gets *some* confinement instead of none.
-const FALLBACK_PATH_KEYS: &[&str] = &["path", "paths", "destination", "folder"];
+const FALLBACK_PATH_KEYS: &[&str] = &["path", "paths", "destination", "folder", "dir"];
+
+/// Commands that write generated files into `dir`, and into a folder of their own choosing (next to
+/// the project or the source media) when it is omitted. That default is outside the write roots,
+/// so a confined server requires an explicit `dir`, which the fallback check then confines.
+const REQUIRES_DIR: &[&str] = &["clip.extractAudio", "audio.voiceover.stop", "tts.create", "tts.edit"];
 
 /// Roots an automation client may read from and write to, canonicalized once at startup.
 #[derive(Clone, Default)]
@@ -109,9 +114,19 @@ impl PathPolicy {
         Ok(Self { read_roots: canon(read_roots, "--automation-read-root")?, write_roots: canon(write_roots, "--automation-write-root")? })
     }
 
+    /// The canonical roots this policy allows: `(read, write)`.
+    pub fn roots(&self) -> (&[PathBuf], &[PathBuf]) {
+        (&self.read_roots, &self.write_roots)
+    }
+
     /// Checks every path parameter `id`'s command is known to take, failing closed: a path
     /// outside the allowed roots, or one that can't be resolved at all, is rejected.
     pub fn check(&self, id: &str, params: &Value) -> Result<(), AutomationError> {
+        if REQUIRES_DIR.contains(&id) && params.get("dir").is_none_or(Value::is_null) {
+            return Err(AutomationError::BadRequest(format!(
+                "{id}: pass `dir` (a folder inside an --automation-write-root); without it the engine would write outside the allowed roots"
+            )));
+        }
         let mut covered: Vec<&str> = Vec::new();
         for &(cmd, key) in READ_PATHS {
             if cmd == id {

@@ -141,3 +141,21 @@ fn engine_execute_over_the_control_channel_is_checked_like_a_direct_command() {
     let ok = f.write_root.join("p.fcproj");
     f.policy.check_control("engine.execute", &json!({"command": "file.saveAs", "params": {"path": ok.to_string_lossy()}})).unwrap();
 }
+
+#[test]
+fn a_dir_param_must_be_inside_a_write_root() {
+    let f = fixture();
+    let inside = f.write_root.join("audio");
+    std::fs::create_dir_all(&inside).unwrap();
+    assert!(f.policy.check("clip.extractAudio", &json!({"dir": inside.to_string_lossy()})).is_ok());
+    assert!(f.policy.check("clip.extractAudio", &json!({"dir": f.outside.to_string_lossy()})).is_err());
+    assert!(f.policy.check("some.futureCommand", &json!({"dir": f.outside.to_string_lossy()})).is_err());
+}
+
+#[test]
+fn commands_that_default_to_a_folder_of_their_own_must_be_given_a_dir() {
+    let f = fixture();
+    for id in ["clip.extractAudio", "audio.voiceover.stop", "tts.create", "tts.edit"] {
+        assert!(f.policy.check(id, &json!({})).is_err(), "{id} without `dir` would write outside the roots");
+    }
+}
