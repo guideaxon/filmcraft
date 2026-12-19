@@ -16,8 +16,8 @@ concurrency:
 
 jobs:
   sonarcloud:
-    # Tracked at @main so org-wide CI improvements propagate without PR churn.
-    uses: storytold/craft-common-actions/.github/workflows/sonarcloud.yml@main
+    # Fork: pinned to a commit of craft-common-actions (supply-chain hardening); bump the SHA by hand after reviewing the new commits.
+    uses: storytold/craft-common-actions/.github/workflows/sonarcloud.yml@9a8686aeff8bde18f1cdca020114ef17cabf57f7 # main
     with:
       # Match the font revision used by the regular gate and release builds.
       fonts-ref: b076417b5880bd4154bd22f00695b1d28c6bea83

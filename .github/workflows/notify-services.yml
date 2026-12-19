@@ -15,6 +15,6 @@ permissions: {}
 
 jobs:
   notify:
-    uses: storytold/craft-common-actions/.github/workflows/notify-services.yml@main
+    uses: storytold/craft-common-actions/.github/workflows/notify-services.yml@9a8686aeff8bde18f1cdca020114ef17cabf57f7 # main
     secrets:
       ARTCRAFT_SERVICES_DISPATCH_TOKEN: ${{ secrets.ARTCRAFT_SERVICES_DISPATCH_TOKEN }}

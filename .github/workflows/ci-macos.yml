@@ -36,7 +36,7 @@ jobs:
   # Pushes to main skip it: they all ask for a turn.
   macos-scope:
     if: github.event_name != 'push' && (github.event.action != 'labeled' || github.event.label.name == 'full-ci')
-    uses: storytold/craft-common-actions/.github/workflows/changed-paths.yml@main
+    uses: storytold/craft-common-actions/.github/workflows/changed-paths.yml@9a8686aeff8bde18f1cdca020114ef17cabf57f7 # main
     with:
       label: full-ci
       # Without the label, only a change to this workflow runs it, so the change is tested.
@@ -48,8 +48,8 @@ jobs:
     # `!cancelled()`, or the skipped scope job would skip this too. When that job fails, `matched` is
     # empty and nothing runs.
     if: ${{ !cancelled() && (github.event_name == 'push' || needs.macos-scope.outputs.matched == 'true') }}
-    # Tracks @main so suite-wide CI fixes reach every app without a PR in each repository.
-    uses: storytold/craft-common-actions/.github/workflows/gate.yml@main
+    # Fork: pinned to a commit of craft-common-actions (supply-chain hardening); bump the SHA by hand after reviewing the new commits.
+    uses: storytold/craft-common-actions/.github/workflows/gate.yml@9a8686aeff8bde18f1cdca020114ef17cabf57f7 # main
     with:
       # The standard Apple silicon runner, as in nightly-build.yml.
       os: '["macos-15"]'
